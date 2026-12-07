@@ -4,7 +4,7 @@ import { ArrowUpRight, Info } from "lucide-react";
 import { footer, projects, projectsSection, projectImage, type Project } from "../lib/content";
 
 const sizes: Record<string, [number, number]> = {
-    "Pondo": [1600, 815],
+    "Pondo": [1600, 855],
     "AI Interview Practice Tool": [1600, 784],
     "Music Playlist Transferrer": [1600, 788],
 };
