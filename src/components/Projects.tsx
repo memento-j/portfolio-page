@@ -5,6 +5,7 @@ import { footer, projects, projectsSection, projectImage, type Project } from ".
 
 const sizes: Record<string, [number, number]> = {
     "Pondo": [1600, 855],
+    "Julian Demos": [1600, 819],
     "AI Interview Practice Tool": [1600, 784],
     "Music Playlist Transferrer": [1600, 788],
 };
@@ -13,15 +14,15 @@ const sizes: Record<string, [number, number]> = {
 // (so they alternate left and right down the page): the screenshot first, its label just after. The
 // slide rides a soft spring that settles with a slight give; the fade is a plain ease so it never flickers.
 const ease = [0.16, 1, 0.3, 1] as const;
-const arrive: Variants = { hidden: {}, shown: { transition: { staggerChildren: 0.12 } } };
+const arrive: Variants = { hidden: {}, shown: { transition: { staggerChildren: 0.2 } } };
 const glide = (from: string): Variants => ({
     hidden: { opacity: 0, x: from },
     shown: {
         opacity: 1,
         x: 0,
         transition: {
-            x: { type: "spring", visualDuration: 0.75, bounce: 0.22 },
-            opacity: { duration: 0.6, ease },
+            x: { type: "spring", visualDuration: 1.2, bounce: 0.22 },
+            opacity: { duration: 0.95, ease },
         },
     },
 });

@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { footer, hero, links } from "../lib/content";
+import type { HeroLayout } from "./three/Lake";
 
 // three.js loads after the page's own content, so the title never waits on it
-const Clouds = lazy(() => import("./three/Clouds"));
+const Lake = lazy(() => import("./three/Lake"));
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const roleChars = [...hero.role];
@@ -15,32 +16,56 @@ const words = hero.greeting.split(" ").map((word, w, all) => ({
     start: all.slice(0, w).reduce((n, prev) => n + prev.length, 0),
 }));
 
-// The hero: a night sky with stars, the moon and drifting moonlit clouds,
-// with the name above them.
+// An element's layout position inside an ancestor. Layout offsets ignore transforms, so the scroll lift,
+// the mouse shift and the letters' entrance never move the measurement.
+function offsetIn(el: HTMLElement, root: HTMLElement) {
+    let x = 0;
+    let y = 0;
+    for (let n: HTMLElement | null = el; n && n !== root; n = n.offsetParent as HTMLElement | null) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+    }
+    return { x, y };
+}
+
+// The hero: a still lake at night. The name stands on the horizon and the water reflects it.
 export default function Hero() {
     const ref = useRef<HTMLElement>(null);
-    const actionsRef = useRef<HTMLDivElement>(null);
     const reduce = useReducedMotion();
 
-    // Where the buttons end, as a fraction of the hero's height; the clouds sit just below it
-    const horizon = useMotionValue(0.7);
+    // Where each word of the name sits (a zero-size probe on each word's baseline). The last baseline is
+    // the lake's horizon, so the name stands on it on any screen and however the title wraps.
+    const layout = useMotionValue<HeroLayout | null>(null);
     useEffect(() => {
-        const hero = ref.current;
-        const actions = actionsRef.current;
-        if (!hero || !actions) return;
+        const el = ref.current;
+        if (!el) return;
         const measure = () => {
-            // layout positions (offsetTop) ignore the scroll lift and entrance animation offsets
-            const content = actions.offsetParent as HTMLElement | null;
-            const bottom = actions.offsetTop + actions.offsetHeight + (content?.offsetTop ?? 0);
-            if (hero.offsetHeight) horizon.set(Math.min(0.9, Math.max(0.4, bottom / hero.offsetHeight)));
+            const probes = [...el.querySelectorAll<HTMLElement>(".title__base")];
+            if (!probes.length || !el.offsetHeight) return;
+            const placed = probes.map((probe, i) => ({ text: words[i].word, ...offsetIn(probe, el) }));
+            const horizon = Math.max(...placed.map((w) => w.y));
+            el.style.setProperty("--horizon", `${horizon}px`);
+            layout.set({
+                width: el.offsetWidth,
+                height: el.offsetHeight,
+                horizon,
+                fontSize: parseFloat(getComputedStyle(probes[0]).fontSize),
+                words: placed,
+            });
         };
         measure();
+        document.fonts?.ready.then(measure);
         const observer = new ResizeObserver(measure);
-        observer.observe(hero);
+        // watch the heading too: its size or place can change (fonts, CSS, root font size) while the hero's own box doesn't
+        observer.observe(el);
+        const title = el.querySelector(".title");
+        if (title) observer.observe(title);
+        const content = el.querySelector(".hero__content");
+        if (content) observer.observe(content, { box: "border-box" });   // border-box: a padding change counts
         return () => observer.disconnect();
-    }, [horizon]);
+    }, [layout]);
 
-    // Scroll: the camera glides through the clouds (inside the scene) and the title lifts away.
+    // Scroll: the title lifts away, and the lake's world lifts with it (inside the scene).
     const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
     const contentY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, -160]);
     const contentOpacity = useTransform(scrollYProgress, [0, 0.75], reduce ? [1, 1] : [1, 0]);
@@ -106,7 +131,7 @@ export default function Hero() {
         <section id="home" ref={ref} className="hero">
             <div className="sky" aria-hidden>
                 <Suspense fallback={null}>
-                    <Clouds className="scene-layer" progress={scrollYProgress} horizon={horizon} />
+                    <Lake className="scene-fade" progress={scrollYProgress} lift={contentY} layout={layout} />
                 </Suspense>
             </div>
             <div className="hero__scrim" aria-hidden />
@@ -122,6 +147,8 @@ export default function Hero() {
                                 <span key={w}>
                                     {w > 0 && " "}
                                     <span className="title__word">
+                                        {/* marks where the word starts and its baseline, for the reflection */}
+                                        <span className="title__base" />
                                         {[...word].map((ch, i) => (
                                             <motion.span
                                                 key={i}
@@ -163,7 +190,7 @@ export default function Hero() {
                 <motion.div style={{ x: restX, y: restY }}>
                     <motion.div {...enter(0.55)}>
                         <p className="hero__sub">{hero.subheading}</p>
-                        <div className="hero__actions" ref={actionsRef}>
+                        <div className="hero__actions">
                             <a className="hero__cta" href="#projects" onClick={toProjects}>
                                 <span className="moon" aria-hidden />
                                 {hero.cta}

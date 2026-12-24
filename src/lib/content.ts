@@ -46,6 +46,14 @@ export const projects: Project[] = [
         technologies: ["SpringBoot", "Nginx", "Postgres", "Next.js", "TailwindCSS", "TypeScript", "Cloudflare/DigitalOcean Deployment"],
     },
     {
+        name: "Julian Demos",
+        tagline: "landing page showcase",
+        live: "https://julian-demos.vercel.app",
+        description: "A gallery of landing pages for made-up businesses, each one a working site I designed and built end to end. Every demo runs live inside the page, with desktop, tablet and phone previews.",
+        link: "",   // no public repository; the live site is the only link
+        technologies: ["Next.js", "TailwindCSS", "Vercel Deployment"],
+    },
+    {
         name: "AI Interview Practice Tool",
         tagline: "full-stack web app",
         live: "https://practimateai.com",

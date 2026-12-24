@@ -13,7 +13,7 @@
   --display: "Funnel Display", "Arial Black", sans-serif;   /* curved strokes that swell and taper like crescents */
   --body: "Funnel Sans", "Helvetica Neue", Arial, sans-serif;
   --gutter: clamp(1.25rem, 5vw, 4rem);
-  --max: 1200px;
+  --max: 75rem;              /* 1200px at the default size; grows with the page on large monitors */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark;
@@ -21,6 +21,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Large monitors (2K, 4K) scale the whole page up gently: 100% up to 1600px wide, then about 18% more by
+   2560px, capped at 125%. Everything sized in rem follows, so nothing looks laptop-sized on a big screen. */
+html { font-size: clamp(100%, calc(100% + (100vw - 1600px) * 0.003), 125%); }
 html { background: var(--void); scroll-behavior: smooth; scroll-padding-top: 4.5rem; scrollbar-color: #2a2340 var(--void); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
@@ -103,7 +106,7 @@ a { color: inherit; }
   .nav::before, .nav__sun { transition: none; }
 }
 
-/* ── Hero: the night ridges ────────────────────────────────── */
+/* ── Hero: the night lake ──────────────────────────────────── */
 
 .hero {
   position: relative;
@@ -121,38 +124,47 @@ a { color: inherit; }
 }
 @keyframes scene-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .scene-fade { animation: none; } }
-/* the hero scene animates its own entrance (ridges rise from the bottom), so it skips the fade */
-.scene-layer { position: absolute; inset: 0; }
 
-/* the night sky behind the three.js ridges: deep at the top, a little lighter toward the horizon */
+/* the sky and the lake before the three.js scene loads (or without WebGL): the same colours, split at the
+   horizon that Hero.tsx measures on the name's baseline (--horizon) */
 .sky {
   position: absolute;
   inset: 0;
   z-index: -3;
   overflow: hidden;
-  background: linear-gradient(to bottom, var(--void) 0%, #070818 40%, #10143a 72%, #1a2150 100%);
+  background: linear-gradient(to bottom,
+    var(--void) 0, #0a0d26 calc(var(--horizon, 55%) * 0.7), #18204a var(--horizon, 55%),
+    #08070f var(--horizon, 55%), var(--void) 100%);
 }
-/* keeps the title readable over the brightest part of the sky */
+/* keeps the nav readable over the top of the sky */
 .hero__scrim {
   position: absolute;
   inset: 0;
   z-index: -2;
-  background:
-    radial-gradient(ellipse 58% 40% at 50% 36%, rgba(4, 3, 10, 0.78), rgba(4, 3, 10, 0.35) 60%, transparent 80%),
-    linear-gradient(to bottom, rgba(4, 3, 10, 0.6), transparent 26%);
+  background: linear-gradient(to bottom, rgba(4, 3, 10, 0.6), transparent 22%);
 }
 
 .hero__content {
   position: relative;
   z-index: 2;
-  max-width: 64rem;
   margin: 0 auto;
-  padding: clamp(10rem, 30vh, 17rem) var(--gutter) 0;
+  max-width: max(64rem, 62vw);
+  /* the name's baseline (the horizon) lands at a set share of the hero's height on any screen, chosen so
+     the whole group (name, reflection, role, sub, links) sits centred, with the water filled by the copy */
+  --horizon-at: 0.46;
+  padding: calc(max(100svh, 640px) * var(--horizon-at) - var(--title-size) * 0.8) var(--gutter) 0;
   text-align: center;
 }
+@media (max-height: 780px) { .hero__content { --horizon-at: 0.45; } }
+@media (max-width: 640px) { .hero__content { --horizon-at: 0.47; } }
+/* the name stands on the horizon; the role line follows it out on the water, below the reflection.
+   Sizes follow the screen: width-led, held back on short screens */
+.hero { --title-size: clamp(3rem, min(6.5vw + 1rem, 15vh), 10rem); }
 .title {
+  display: flex;
+  flex-direction: column;
   font-family: var(--display);
-  font-size: clamp(2.8rem, 9vw, 5.75rem);
+  font-size: var(--title-size);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -169,6 +181,8 @@ a { color: inherit; }
   margin: -0.12em -0.05em -0.2em;
 }
 .title__rise { display: inline-block; }
+/* a zero-size mark on each word's baseline: Hero.tsx measures it to place the horizon and the reflection */
+.title__base { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
 .title__char {
   display: inline-block;
   transition: transform 450ms var(--ease-out), color 300ms;
@@ -180,10 +194,10 @@ a { color: inherit; }
 .title__role {
   display: block;
   text-shadow: 0 2px 18px rgba(4, 3, 10, 0.8);
-  margin: 1.5rem auto 0;
+  margin: calc(var(--title-size) * 0.72) auto 0;   /* just clear of the name's reflection */
   max-width: 30ch;
   font-family: var(--body);
-  font-size: clamp(1.2rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.2rem, 1.1vw + 0.7rem, 2.6rem);
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0;
@@ -221,9 +235,9 @@ a { color: inherit; }
   white-space: nowrap;
 }
 .hero__sub {
-  margin: 1.25rem auto 0;
+  margin: 1.1em auto 0;
   max-width: 44ch;
-  font-size: clamp(1rem, 1.4vw, 1.125rem);
+  font-size: clamp(1rem, 0.5vw + 0.65rem, 1.6rem);
   color: var(--muted);
   text-shadow: 0 1px 12px rgba(4, 3, 10, 0.9);
 }
@@ -232,8 +246,9 @@ a { color: inherit; }
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.25rem clamp(1.25rem, 4vw, 2rem);
-  margin-top: 2rem;
+  gap: 0.25em clamp(1.25rem, 4vw, 1.9em);
+  margin-top: 1.8em;
+  font-size: clamp(1.0625rem, 0.45vw + 0.7rem, 1.5rem);
 }
 
 /* actions are plain underlined links: the cyan .hero__cta leads, .text-link (LinkedIn, GitHub) follows */
@@ -248,7 +263,7 @@ a { color: inherit; }
   text-shadow: 0 1px 12px rgba(4, 3, 10, 0.9);
   transition: color 200ms var(--ease-out), text-decoration-color 200ms var(--ease-out);
 }
-.hero__cta { font-size: 1.0625rem; font-weight: 700; color: var(--accent); text-decoration-thickness: 2px; }
+.hero__cta { font-weight: 700; color: var(--accent); text-decoration-thickness: 2px; }
 .hero__cta svg { transition: transform 300ms var(--ease-out); }
 .hero__cta:hover svg { transform: translateY(3px); }
 .text-link { font-weight: 600; color: var(--text); text-decoration-color: rgba(140, 123, 255, 0.55); }
@@ -292,7 +307,7 @@ a { color: inherit; }
   .hero__cta:hover .moon { transform: none; }
 }
 
-/* the clouds fade into the void instead of stopping at the section edge */
+/* the lake fades into the void instead of stopping at the section edge */
 .hero::after {
   content: "";
   position: absolute;

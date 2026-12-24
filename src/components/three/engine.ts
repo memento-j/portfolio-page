@@ -102,11 +102,13 @@ export interface SceneContext {
     camera: THREE.PerspectiveCamera
     pixelRatio: number
     narrow: boolean
+    invalidate: () => void   // redraw the still frame (reduced motion) after something outside the scene changed
 }
 
 export interface SceneController {
     update: (time: number, delta: number) => void
     resize?: (width: number, height: number) => void
+    dispose?: () => void     // free anything the scene graph doesn't own, such as textures held in uniforms
 }
 
 // Mounts a three.js scene into a container: sizing, an offscreen pause, a single still frame for
@@ -136,7 +138,14 @@ export function mountScene(
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 4000);
-    const controller = build({ scene, camera, pixelRatio, narrow: container.clientWidth < 720 });
+    let ready = false;
+    const invalidate = () => {
+        if (!reduce || !ready) return;
+        controller.update(0, 0);
+        renderer.render(scene, camera);
+    };
+    const controller = build({ scene, camera, pixelRatio, narrow: container.clientWidth < 720, invalidate });
+    ready = true;
 
     const clock = new THREE.Clock();
     let raf = 0;
@@ -184,6 +193,7 @@ export function mountScene(
         cancelAnimationFrame(raf);
         resizer.disconnect();
         watcher.disconnect();
+        controller.dispose?.();
         scene.traverse((obj) => {
             if (obj instanceof THREE.Points || obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
                 obj.geometry.dispose();
