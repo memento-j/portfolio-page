@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { footer, hero, links } from "../lib/content";
@@ -73,6 +73,14 @@ export default function Hero() {
     // Entrance: the name fades and rises in, then the role types itself out and the rest rises in.
     // Reduced motion shows the finished hero at once.
     const [formed, setFormed] = useState(!!reduce);
+    // the CSS sky stays dark until the lake has drawn its first frame (or, without WebGL or on a slow load,
+    // a moment has passed), so the page never opens on flat bands of colour
+    const [lit, setLit] = useState(!!reduce);
+    useEffect(() => {
+        if (lit) return;
+        const timer = window.setTimeout(() => setLit(true), 1800);
+        return () => window.clearTimeout(timer);
+    }, [lit]);
     useEffect(() => {
         if (reduce) return;
         const timer = window.setTimeout(() => setFormed(true), 1200);
@@ -112,6 +120,8 @@ export default function Hero() {
     const restX = useTransform(sx, (v) => v * 5);
     const restY = useTransform(sy, (v) => v * 3);
 
+    const markLit = useCallback(() => setLit(true), []);
+
     // Scroll to the projects, then hand keyboard focus to their heading so screen readers announce it
     function toProjects() {
         window.setTimeout(() => document.getElementById("projects-heading")?.focus({ preventScroll: true }), 0);
@@ -129,9 +139,9 @@ export default function Hero() {
 
     return (
         <section id="home" ref={ref} className="hero">
-            <div className="sky" aria-hidden>
+            <div className={lit ? "sky sky--lit" : "sky"} aria-hidden>
                 <Suspense fallback={null}>
-                    <Lake className="scene-fade" progress={scrollYProgress} lift={contentY} layout={layout} />
+                    <Lake className="scene-fade" progress={scrollYProgress} lift={contentY} layout={layout} onReady={markLit} />
                 </Suspense>
             </div>
             <div className="hero__scrim" aria-hidden />

@@ -120,22 +120,35 @@ a { color: inherit; }
 .scene-fade {
   position: absolute;
   inset: 0;
-  animation: scene-in 1.6s var(--ease-out) both;
+  animation: scene-in 2s ease-in-out both;   /* night rises evenly; an ease-out would snap most of it in at once */
 }
 @keyframes scene-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .scene-fade { animation: none; } }
 
-/* the sky and the lake before the three.js scene loads (or without WebGL): the same colours, split at the
-   horizon that Hero.tsx measures on the name's baseline (--horizon) */
+/* the sky and the lake before the three.js scene loads (or without WebGL): the same colours, meeting at the
+   horizon. Hero.tsx measures it on the name's baseline (--horizon); until then the CSS works out the same
+   place from --horizon-at, so nothing jumps. The page opens dark: this sky only fades in once the lake has
+   drawn its first frame (the lake itself fades in above it, stars first) or after a moment without WebGL. */
 .sky {
+  --hz: var(--horizon, calc(max(100svh, 640px) * var(--horizon-at)));
   position: absolute;
   inset: 0;
   z-index: -3;
   overflow: hidden;
-  background: linear-gradient(to bottom,
-    var(--void) 0, #0a0d26 calc(var(--horizon, 55%) * 0.7), #18204a var(--horizon, 55%),
-    #08070f var(--horizon, 55%), var(--void) 100%);
+  background: var(--void);
 }
+.sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+    var(--void) 0, #0a0d26 calc(var(--hz) * 0.7), #18204a var(--hz),
+    #0b0a1c var(--hz), #06050d calc(var(--hz) + 8%), var(--void) 100%);
+  opacity: 0;
+  transition: opacity 1.6s ease-in-out;
+}
+.sky--lit::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .sky::before { transition: none; } }
 /* keeps the nav readable over the top of the sky */
 .hero__scrim {
   position: absolute;
@@ -149,14 +162,14 @@ a { color: inherit; }
   z-index: 2;
   margin: 0 auto;
   max-width: max(64rem, 62vw);
-  /* the name's baseline (the horizon) lands at a set share of the hero's height on any screen, chosen so
-     the whole group (name, reflection, role, sub, links) sits centred, with the water filled by the copy */
-  --horizon-at: 0.46;
   padding: calc(max(100svh, 640px) * var(--horizon-at) - var(--title-size) * 0.8) var(--gutter) 0;
   text-align: center;
 }
-@media (max-height: 780px) { .hero__content { --horizon-at: 0.45; } }
-@media (max-width: 640px) { .hero__content { --horizon-at: 0.47; } }
+/* the name's baseline (the horizon) lands at a set share of the hero's height on any screen, chosen so
+   the whole group (name, reflection, role, sub, links) sits centred, with the water filled by the copy */
+.hero { --horizon-at: 0.46; }
+@media (max-height: 780px) { .hero { --horizon-at: 0.45; } }
+@media (max-width: 640px) { .hero { --horizon-at: 0.47; } }
 /* the name stands on the horizon; the role line follows it out on the water, below the reflection.
    Sizes follow the screen: width-led, held back on short screens */
 .hero { --title-size: clamp(3rem, min(6.5vw + 1rem, 15vh), 10rem); }

@@ -22,6 +22,7 @@ interface LakeProps {
     progress: MotionValue<number>          // 0 → 1 as the hero scrolls away
     lift: MotionValue<number>              // how far the hero copy has lifted (px, negative is up)
     layout: MotionValue<HeroLayout | null>
+    onReady?: () => void                   // called once the first frame is on screen
     className?: string
 }
 
@@ -43,8 +44,6 @@ const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uShift;
   uniform float uSway;
-  uniform vec2 uPointer;
-  uniform float uHover;
   uniform float uCalm;
   uniform vec2 uMoon;
   uniform float uMoonR;
@@ -128,12 +127,9 @@ const fragmentShader = /* glsl */ `
     } else {
       float d = p.y - uHz;
       float k = clamp(d / max(uRes.y + uShift - uHz, 1.0), 0.0, 1.0);   // 0 at the horizon, 1 at the frame's bottom
-      // long, slow swells that grow toward the viewer, plus a ring where the pointer touches the water
+      // still water: only long, slow swells that grow toward the viewer (the mouse doesn't touch it)
       float amp = (1.0 + k * 6.0) * uCalm;
       float dx = sin(d * 0.16 / (0.3 + k) + uTime * 1.6) * amp + sin(p.x * 0.013 + d * 0.05 - uTime * 0.7) * k * 4.0 * uCalm;
-      float r = length((frag - uPointer) * vec2(1.0, 3.5));
-      float ring = sin(r * 0.12 - uTime * 5.0) * exp(-r / 90.0) * uHover;
-      dx += ring * 7.0;
       float dy = sin(d * 0.21 + uTime * 1.1) * k * 2.0 * uCalm;
       vec2 src = vec2(p.x + dx, uHz - d * 1.02 - dy);
       col = sky(src, 1.0);
@@ -150,7 +146,6 @@ const fragmentShader = /* glsl */ `
       float on = smoothstep(0.82, 0.95, hash(cell + floor(uTime * 3.0) * vec2(1.3, 7.1)));
       float shape = smoothstep(0.0, 0.35, f.x) * smoothstep(1.0, 0.65, f.x) * smoothstep(0.0, 0.5, f.y) * smoothstep(1.0, 0.5, f.y);
       col += vec3(0.9, 0.93, 1.0) * band * (on * shape * 0.45 + 0.05) * (1.0 - k * 0.6) * uMoonIn;
-      col += vec3(0.85, 0.9, 1.0) * max(ring, 0.0) * 0.05;
       col += HORIZ * 0.25 * exp(-d / 6.0);   // haze where the water meets the shore
     }
     gl_FragColor = vec4(col, 1.0);
@@ -158,25 +153,24 @@ const fragmentShader = /* glsl */ `
 `;
 
 // The hero's night: a still lake under a starry sky. The name stands on the horizon and the water
-// reflects it, the moon, its path and the far shore. Moving the mouse stirs the water; on load the
+// reflects it, the moon, its path and the far shore. The water stays still under the mouse; on load the
 // water settles from a swell to calm. The world lifts with the hero copy as the page scrolls.
-export default function Lake({ progress, lift, layout, className }: LakeProps) {
+export default function Lake({ progress, lift, layout, onReady, className }: LakeProps) {
     const ref = useRef<HTMLDivElement>(null);
+    const readyRef = useRef(onReady);
+    useEffect(() => { readyRef.current = onReady; }, [onReady]);
     const reduce = useReducedMotion() ?? false;
 
     useEffect(() => {
         const container = ref.current;
         if (!container) return;
 
-        const pointer = { x: 0, y: 0, nx: 0, ny: 0, last: -10 };
+        // the mouse only steers the name's reflection, to follow the name's own shift
+        const pointer = { nx: 0, ny: 0 };
         function onMove(e: PointerEvent) {
-            if (e.pointerType !== "mouse" || !container) return;
-            const r = container.getBoundingClientRect();
-            pointer.x = e.clientX - r.left;
-            pointer.y = e.clientY - r.top;
+            if (e.pointerType !== "mouse") return;
             pointer.nx = e.clientX / window.innerWidth - 0.5;
             pointer.ny = e.clientY / window.innerHeight - 0.5;
-            pointer.last = performance.now();
         }
         if (!reduce) window.addEventListener("pointermove", onMove, { passive: true });
 
@@ -193,8 +187,6 @@ export default function Lake({ progress, lift, layout, className }: LakeProps) {
                 uTime: { value: 0 },
                 uShift: { value: 0 },
                 uSway: { value: 0 },
-                uPointer: { value: new THREE.Vector2(-9999, -9999) },
-                uHover: { value: 0 },
                 uCalm: { value: 1 },
                 uMoon: { value: new THREE.Vector2(0, 0) },
                 uMoonR: { value: 18 },
@@ -258,7 +250,6 @@ export default function Lake({ progress, lift, layout, className }: LakeProps) {
 
             const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
             const look = { x: 0, y: 0 };
-            let hover = 0;
             return {
                 resize(w, h) {
                     width = w;
@@ -273,8 +264,8 @@ export default function Lake({ progress, lift, layout, className }: LakeProps) {
                     uniforms.uCalm.value = reduce ? 0.6 : 1 + 2.4 * (1 - ease(t / 3));
                     uniforms.uStarsIn.value = ease(t / 1.5);
                     uniforms.uMoonIn.value = ease((t - 0.4) / 1.2);
-                    // the reflection appears as the letters rise, and fades as the copy does on scroll
-                    uniforms.uTitleAlpha.value = ease((t - 0.6) / 1.6) * Math.max(0, 1 - progress.get() / 0.75);
+                    // the reflection forms as the letters finish rising (about 2s), never ahead of them, and fades on scroll
+                    uniforms.uTitleAlpha.value = ease((t - 1.3) / 1.4) * Math.max(0, 1 - progress.get() / 0.75);
                     uniforms.uShift.value = -lift.get();
 
                     // follow the name's mouse shift (Hero.tsx moves it up to 22px across, 12px down)
@@ -283,12 +274,6 @@ export default function Lake({ progress, lift, layout, className }: LakeProps) {
                     look.y += (pointer.ny - look.y) * k;
                     uniforms.uTitleOffset.value.set(look.x * 22, look.y * 12);
                     uniforms.uSway.value = look.x * -6;
-
-                    // a moving mouse stirs the water, which settles a moment after it stops
-                    const active = !reduce && performance.now() - pointer.last < 1200 ? 1 : 0;
-                    hover += (active - hover) * Math.min(1, delta * 2.5);
-                    uniforms.uHover.value = hover;
-                    uniforms.uPointer.value.set(pointer.x, pointer.y);
                 },
                 dispose() {
                     titleTexture.dispose();
@@ -296,7 +281,11 @@ export default function Lake({ progress, lift, layout, className }: LakeProps) {
             };
         });
 
+        // two frames on: the scene has drawn its first image
+        let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => readyRef.current?.()); });
+
         return () => {
+            cancelAnimationFrame(raf);
             unsubscribe();
             window.removeEventListener("pointermove", onMove);
             dispose();
