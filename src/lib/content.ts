@@ -8,6 +8,7 @@ export interface Project {
     description: string
     link: string
     technologies: string[]
+    video?: string          // a looping clip shown instead of the screenshot: the base path of its -720p/-1080p .webm/.mp4 and -poster.jpg
 }
 
 export const hero = {
@@ -49,6 +50,7 @@ export const projects: Project[] = [
         name: "Julian Demos",
         tagline: "landing page showcase",
         live: "https://julian-demos.vercel.app",
+        video: "/videos/trailhead-hero-desktop",   // one of the demos (Trailhead) in motion
         description: "A gallery of landing pages for made-up businesses, each one a working site I designed and built end to end. Every demo runs live inside the page, with desktop, tablet and phone previews.",
         link: "",   // no public repository; the live site is the only link
         technologies: ["Next.js", "TailwindCSS", "Vercel Deployment"],

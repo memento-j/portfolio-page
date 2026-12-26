@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import { ArrowUpRight, Info } from "lucide-react";
 import { footer, projects, projectsSection, projectImage, type Project } from "../lib/content";
 
 const sizes: Record<string, [number, number]> = {
     "Pondo": [1600, 855],
-    "Julian Demos": [1600, 819],
+    "Julian Demos": [1920, 1080],   // its looping video
     "AI Interview Practice Tool": [1600, 784],
     "Music Playlist Transferrer": [1600, 788],
 };
@@ -37,6 +37,20 @@ function ProjectItem({ project, flip }: { project: Project; flip: boolean }) {
     const [width, height] = sizes[project.name] ?? [1600, 784];
     const href = project.live || project.link;
 
+    // A project with a video plays it muted on a loop, only while it's on screen; under reduced motion it
+    // shows the still poster instead
+    const video = useRef<HTMLVideoElement>(null);
+    useEffect(() => {
+        const el = video.current;
+        if (!el || reduce) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) el.play().catch(() => {});
+            else el.pause();
+        }, { threshold: 0.2 });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [reduce]);
+
     return (
         <motion.article
             className={`project${flip ? " project--flip" : ""}`}
@@ -49,6 +63,24 @@ function ProjectItem({ project, flip }: { project: Project; flip: boolean }) {
                 <motion.a variants={glide(flip ? "12vw" : "-12vw")} className="project__plate" href={href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" style={{ aspectRatio: `${width} / ${height}` }}>
                     {broken ? (
                         <span className="project__fallback">{project.name}</span>
+                    ) : project.video ? (
+                        <video
+                            ref={video}
+                            poster={`${project.video}-1080p-poster.jpg`}
+                            width={width}
+                            height={height}
+                            muted
+                            loop
+                            playsInline
+                            preload={reduce ? "none" : "metadata"}
+                            disablePictureInPicture
+                        >
+                            <source src={`${project.video}-720p.webm`} type="video/webm" media="(max-width: 959px)" />
+                            <source src={`${project.video}-720p.mp4`} type="video/mp4" media="(max-width: 959px)" />
+                            <source src={`${project.video}-1080p.webm`} type="video/webm" />
+                            {/* a source that doesn't match the screen also fires "error", so only the last, catch-all one counts */}
+                            <source src={`${project.video}-1080p.mp4`} type="video/mp4" onError={() => setBroken(true)} />
+                        </video>
                     ) : (
                         <img
                             src={projectImage(project.name, 1600)}
